@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String
+  launches  Launch[]
+  purchases Purchase[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Launch {
+  id            String           @id @default(cuid())
+  name          String
+  symbol        String
+  totalSupply   Int
+  pricePerToken Decimal          @db.Decimal(18, 8)
+  startsAt      DateTime
+  endsAt        DateTime
+  maxPerWallet  Int
+  description   String?
+  creatorId     String
+  creator       User             @relation(fields: [creatorId], references: [id])
+  tiers         LaunchTier[]
+  vesting       VestingConfig?
+  whitelist     WhitelistEntry[]
+  referralCodes ReferralCode[]
+  purchases     Purchase[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([creatorId])
+}
+
+model LaunchTier {
+  id            String   @id @default(cuid())
+  launchId      String
+  launch        Launch   @relation(fields: [launchId], references: [id], onDelete: Cascade)
+  minAmount     Int
+  maxAmount     Int
+  pricePerToken Decimal  @db.Decimal(18, 8)
+  createdAt     DateTime @default(now())
+
+  @@index([launchId])
+}
+
+model VestingConfig {
+  id          String   @id @default(cuid())
+  launchId    String   @unique
+  launch      Launch   @relation(fields: [launchId], references: [id], onDelete: Cascade)
+  cliffDays   Int
+  vestingDays Int
+  tgePercent  Int
+  createdAt   DateTime @default(now())
+}
+
+model WhitelistEntry {
+  id        String   @id @default(cuid())
+  launchId  String
+  launch    Launch   @relation(fields: [launchId], references: [id], onDelete: Cascade)
+  address   String
+  createdAt DateTime @default(now())
+
+  @@unique([launchId, address])
+  @@index([launchId])
+}
+
+model ReferralCode {
+  id              String     @id @default(cuid())
+  launchId        String
+  launch          Launch     @relation(fields: [launchId], references: [id], onDelete: Cascade)
+  code            String
+  discountPercent Int
+  maxUses         Int
+  usedCount       Int        @default(0)
+  purchases       Purchase[]
+  createdAt       DateTime   @default(now())
+
+  @@unique([launchId, code])
+  @@index([launchId])
+}
+
+model Purchase {
+  id             String        @id @default(cuid())
+  launchId       String
+  launch         Launch        @relation(fields: [launchId], references: [id])
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  walletAddress  String
+  amount         Int
+  totalCost      Decimal       @db.Decimal(18, 8)
+  txSignature    String        @unique
+  referralCodeId String?
+  referralCode   ReferralCode? @relation(fields: [referralCodeId], references: [id])
+  createdAt      DateTime      @default(now())
+
+  @@index([launchId])
+  @@index([userId])
+  @@index([launchId, walletAddress])
+}
